@@ -2,6 +2,7 @@
 import QtQuick 2.0
 import Sailfish.Silica 1.0
 import "pages"
+import "components/Locale.js" as I18n
 
 ApplicationWindow {
     id: window
@@ -28,6 +29,17 @@ ApplicationWindow {
                 pageStack.push(Qt.resolvedUrl("pages/LinkPage.qml"), { initialUrl: url, externalRequest: true })
         }
     }
+
+    // The car screen (Sailplay) shows its folder titles in the interface
+    // language, from the same catalogue as the phone pages.
+    function publishCarLabels() {
+        var keys = ["Playlists", "Albums", "Songs", "Downloads", "Radio", "Search", "No results"], labels = {}
+        for (var i = 0; i < keys.length; i++)
+            labels[keys[i]] = I18n.t(engine.uiLanguage, keys[i])
+        sailplay.setLabels(labels)
+    }
+    Component.onCompleted: publishCarLabels()
+    Connections { target: engine; onSettingsChanged: window.publishCarLabels() }
 
     initialPage: Component { HomePage {} }
     cover: Qt.resolvedUrl("cover/CoverPage.qml")

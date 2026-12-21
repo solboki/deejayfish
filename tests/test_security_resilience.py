@@ -22,7 +22,7 @@ class SecurityResilience(unittest.TestCase):
    base=pathlib.Path(d); rpm=base/'test.rpm';rpm.touch();fake=base/'docker'
    fake.write_text('''#!/bin/sh
 case "$*" in
- *"%{NAME} %{VERSION} %{ARCH} %{LICENSE}"*) echo 'harbour-deejayfish 1.1.20 aarch64 AGPL-3.0-only AND MIT';;
+ *"%{NAME} %{VERSION} %{ARCH} %{LICENSE}"*) echo 'harbour-deejayfish 1.1.20 aarch64 AGPL-3.0-only AND MIT AND GPL-3.0-or-later';;
  *"%{RELEASE}"*) echo 1.1;;
  *--triggers*) printf '%s\n' 'triggerun scriptlet (using /bin/sh) -- harbour-deejayfish = 1.1.11' '/usr/libexec/harbour-deejayfish/finish-legacy-cleanup';;
  *--scripts*) printf '%s\\n' '/usr/bin/systemd-run --quiet --no-block --service-type=oneshot' '/usr/bin/systemd-run --quiet --wait --service-type=oneshot' '/usr/bin/systemd-run --quiet --no-block --service-type=oneshot';;

@@ -40,6 +40,10 @@ In Sailfish’s **Open link** chooser, select **DeejayFish**. The app opens the 
 
 Supported Deezer short links resolve automatically. If a link cannot be resolved, select **Retry** or **Open in browser**. To open a link from the clipboard, use **Settings → Link handling → Open copied link**. Some apps open links in their own browser and skip the Sailfish chooser.
 
+## Use the car screen with Sailplay
+
+With [Sailplay](https://github.com/0312birdzhang/harbour-sailplay) projecting the phone to a CarPlay or Android Auto head unit, open DeejayFish on the phone first. The car's music view shows the current song and its controls. Browse lists Flow, your playlists, albums, favourite songs, downloads and saved radios, and searches Deezer; choosing a row starts it on the phone. Queue shows the play queue and jumps to the chosen song. Downloads play without a connection, as on the phone.
+
 ## Personalise the app
 
 | Go to | To change |

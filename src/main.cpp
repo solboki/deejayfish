@@ -15,6 +15,7 @@
 #include "engine.h"
 #include "mpris.h"
 #include "player.h"
+#include "sailplaybridge.h"
 
 static int runApplication(int argc, char *argv[], bool &restart)
 {
@@ -72,8 +73,17 @@ static int runApplication(int argc, char *argv[], bool &restart)
         mediaRegistered = false;
     }
     engine.setMprisAvailable(mediaRegistered);
+
+    // Car screen with Sailplay (see sailplaybridge.h). Only the instance that
+    // owns the application's D-Bus name exports the SDK objects. Requests that
+    // arrived since the name was acquired are dispatched by the event loop,
+    // after this point.
+    SailplayBridge sailplay;
+    if (linkRegistered && sailplay.start())
+        sailplay.setEngine(&engine);
     view->rootContext()->setContextProperty(QStringLiteral("engine"), &engine);
     view->rootContext()->setContextProperty(QStringLiteral("linkBridge"), &links);
+    view->rootContext()->setContextProperty(QStringLiteral("sailplay"), &sailplay);
     view->rootContext()->setContextProperty(QStringLiteral("appDisplayName"), app->applicationDisplayName());
     view->rootContext()->setContextProperty(QStringLiteral("appVersion"), app->applicationVersion());
     QObject::connect(&links, &LinkBridge::received, view.data(), [&view, raiseWindow] {

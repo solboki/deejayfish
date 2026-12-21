@@ -3,7 +3,7 @@ Summary: Unofficial Deezer client for Sailfish OS
 Version: 1.1.20
 Release: 1
 Group: Qt/Qt
-License: AGPL-3.0-only AND MIT
+License: AGPL-3.0-only AND MIT AND GPL-3.0-or-later
 ExclusiveArch: aarch64
 URL: https://github.com/newuser124531/deejayfish
 Source0: %{name}-%{version}.tar.gz
@@ -65,6 +65,10 @@ g++ -std=c++11 -fPIC $(pkg-config --cflags Qt5Core) tests/offline_storage.cpp sr
 g++ -std=c++11 -O2 -Wall -Wextra -Werror -fPIE -pie -pthread -fstack-protector-strong \
     -D_FORTIFY_SOURCE=2 packaging/finish-legacy-cleanup.cpp -o finish-legacy-cleanup
 sh tools/build-core.sh
+# Check the pages handed to a Sailplay car screen with the SDK's own validators.
+mkdir -p sailplay-bridge-test
+(cd sailplay-bridge-test && %qmake5 ../tests/sailplay/sailplay_bridge_test.pro && make %{?_smp_mflags} && ./sailplay-bridge-test)
+cp sailplay-sdk/LICENSE build/core/sailplay-sdk-LICENSE
 %qmake5
 %make_build
 
@@ -131,7 +135,7 @@ rpm_start=$(awk '$2 == "(rpm)" { print $22 }' /proc/"$rpm_pid"/stat 2>/dev/null)
     echo 'DeejayFish: could not start the 1.1.11 upgrade helper.' >&2
 
 %files
-%license LICENSE LICENSE.bootstrap build/core/upstream-LICENSE
+%license LICENSE LICENSE.bootstrap build/core/upstream-LICENSE build/core/sailplay-sdk-LICENSE
 %{_bindir}/%{name}
 %{_libexecdir}/%{name}/finish-legacy-cleanup
 %{_datadir}/%{name}
