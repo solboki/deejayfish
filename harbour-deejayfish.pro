@@ -4,8 +4,10 @@ QT += core gui qml quick multimedia dbus concurrent network
 CONFIG += c++11 link_pkgconfig
 PKGCONFIG += sailfishapp qt5embedwidget
 INCLUDEPATH += /usr/include/sailfishapp
-SOURCES += src/main.cpp src/player.cpp src/engine.cpp src/linkbridge.cpp src/offlinestorage.cpp
-HEADERS += src/player.h src/engine.h src/mpris.h src/downloadfailure.h src/queuemove.h src/relaunch.h src/linkbridge.h src/linkrouting.h src/offlinestorage.h
+SOURCES += src/main.cpp src/player.cpp src/engine.cpp src/linkbridge.cpp src/offlinestorage.cpp src/sailplaybridge.cpp
+HEADERS += src/player.h src/engine.h src/mpris.h src/downloadfailure.h src/queuemove.h src/relaunch.h src/linkbridge.h src/linkrouting.h src/offlinestorage.h src/sailplaybridge.h
+# Sailplay application SDK, provider side (car screen; see sailplay-sdk/README.md).
+include(sailplay-sdk/sailplay-sdk.pri)
 INCLUDEPATH += $$PWD/build/core
 LIBS += $$PWD/build/core/libdeezercore.a -lasound -lpthread -ldl -lm
 target.path = /usr/bin
