@@ -1,0 +1,49 @@
+# Test build for the fork only (not part of the upstream pull request):
+# runs the host checks and builds the aarch64 RPM in the pinned Sailfish
+# builder image, like build.sh does on the maintainer's machine.
+name: Build RPM
+
+on:
+  push:
+    branches: [ci-sailplay]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  IMAGE: ghcr.io/sailfishos-open/docker-sailfishos-builder-aarch64:5.2.0.15@sha256:3238a8434d0c678a3865ea38f2e55c78cca1d86e8deb9a07c0603cb314787008
+
+jobs:
+  build:
+    name: Build aarch64
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Host checks
+        run: |
+          sha256sum -c SOURCE-SHA256SUMS
+          PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -p 'test_*.py'
+
+      - name: Build
+        run: |
+          docker pull "$IMAGE"
+          docker run --rm --platform linux/arm64 -e OD_SECURITY_SCAN=1 \
+            -v "$PWD:/source" "$IMAGE" buildrpm -s harbour-deejayfish.spec
+          ls -l RPMS
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: harbour-deejayfish-rpm-run${{ github.run_number }}
+          path: RPMS/*.rpm
+          if-no-files-found: error
+
+      # inspect-rpm.sh addresses the builder by its local image ID, which a
+      # pull by digest does not reproduce here; keep it informative.
+      - name: Inspect RPM
+        continue-on-error: true
+        run: |
+          docker tag "$IMAGE" sailfish-builder:local || true
+          sh tools/inspect-rpm.sh "$(python3 tools/select_rpm.py)"
