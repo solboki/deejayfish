@@ -53,6 +53,7 @@ public:
         QVariantList tracks;             // playable tracks, as the Engine takes them
         int mode=0;                      // Online, Flow or Offline
         bool failed=false;
+        bool pending=false; // still loading: answered so the car does not time out
         qint64 loaded=0;
     };
     enum Mode { Online, Flow, Offline };
@@ -70,13 +71,16 @@ public:
     // the MPRIS metadata (xesam:asText): timed lines as LRC, else plain text.
     static QString lyricsText(const QVariantMap &result);
     void updateLyrics(bool wanted);
+    // True while the saved account is still being signed in after a start:
+    // online lists then wait instead of failing with a sign-in message.
+    bool signingIn() const;
 
 signals:
     void lyricsChanged(const QString &trackId,const QString &text);
 
 private:
     using Loaded=std::function<void(const Folder&)>;
-    void load(const QString &id,const Loaded &done);
+    void load(const QString &id,const Loaded &done,bool now_=false);
     void received(int token,const QVariantMap &result);
     void browse(qulonglong invocation,const QVariantMap &parameters,bool search);
     void play(qulonglong invocation,const QVariantMap &parameters);
@@ -103,6 +107,11 @@ private:
     QTimer changeTimer_;
     qulonglong version_=1;
     int offlineCount_=-1;
+    struct Parked { QString id; Loaded done; qint64 since; };
+    QList<Parked> parked_;  // loads held back until the account is signed in
+    QTimer parkTimer_;
+    qint64 started_=0;
+    void resumeParked();
     QString lyricsTrack_;   // the song the published lyrics belong to
     QString lyricsAsked_;   // the song already requested, found or not
     int lyricsToken_=-1;
