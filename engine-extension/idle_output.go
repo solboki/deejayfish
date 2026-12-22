@@ -18,6 +18,14 @@ import (
 // playback state (output.suspend). This file drives it from the player state:
 // the output is suspended once the player has been idle for sfIdleOutputDelay,
 // and restored before any transition that needs sound (Play, Resume).
+//
+// A stopped device still owns a corked PulseAudio stream, and the backend
+// cannot see that stream being reopened behind its back: after a car session
+// ended, a paused player was found with its stream uncorked and the sink
+// RUNNING for half an hour. So once the player has been idle for
+// sfIdleReleaseDelay, or as soon as stopping the device fails, the stream is
+// closed altogether. Play and Resume rebuild the device, as they already do
+// after a device loss.
 
 const (
 	// sfIdleOutputDelay is how long the player must stay idle before the output
@@ -28,7 +36,16 @@ const (
 	// sfIdleOutputPoll is the watcher period. It bounds how late the output is
 	// released, never how fast it is restored (restoring is synchronous).
 	sfIdleOutputPoll = time.Second
+	// sfIdleReleaseDelay is how long the player must stay idle before the
+	// stopped device is closed. Until then a resume only restarts it.
+	sfIdleReleaseDelay = 20 * time.Second
 )
+
+// sfOutputReleaser is implemented by a backend that can close its OS stream
+// and report deviceDown until setDevice opens a new one.
+type sfOutputReleaser interface {
+	sfRelease()
+}
 
 // sfIdleOutput is the idle-tracking state embedded in Player.
 type sfIdleOutput struct {
@@ -55,6 +72,8 @@ func (p *Player) sfOutputNeeded() bool {
 // has been idle for sfIdleOutputDelay. The suspend is repeated on every later
 // idle tick: it is a no-op in the backend when already suspended, and it
 // releases again a device that a switch or a loss recovery restarted meanwhile.
+// After sfIdleReleaseDelay, or when the device cannot be stopped, the stream
+// is closed, which is likewise repeated and a no-op once done.
 func (p *Player) sfIdleOutputTick(now time.Time) {
 	if p.out == nil {
 		return
@@ -69,10 +88,16 @@ func (p *Player) sfIdleOutputTick(now time.Time) {
 		p.sfIdle.since = now
 		return
 	}
-	if now.Sub(p.sfIdle.since) < sfIdleOutputDelay {
+	idle := now.Sub(p.sfIdle.since)
+	if idle < sfIdleOutputDelay {
 		return
 	}
-	_ = p.out.suspend(true)
+	if err := p.out.suspend(true); err == nil && idle < sfIdleReleaseDelay {
+		return
+	}
+	if releaser, ok := p.out.(sfOutputReleaser); ok {
+		releaser.sfRelease()
+	}
 }
 
 // sfWakeOutput restores the output before playback (re)starts. Callers invoke
