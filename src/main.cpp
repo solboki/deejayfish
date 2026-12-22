@@ -65,7 +65,7 @@ static int runApplication(int argc, char *argv[], bool &restart)
     engine.setRaiseHandler(raiseWindow);
 
     new MprisRoot(&engine);
-    new MprisPlayer(&engine);
+    MprisPlayer *player = new MprisPlayer(&engine);
     const QString service = QStringLiteral("org.mpris.MediaPlayer2.harbour_deejayfish");
     bool mediaRegistered = bus.registerService(service);
     if (mediaRegistered && !bus.registerObject("/org/mpris/MediaPlayer2", &engine, QDBusConnection::ExportAdaptors)) {
@@ -81,6 +81,8 @@ static int runApplication(int argc, char *argv[], bool &restart)
     SailplayBridge sailplay;
     if (linkRegistered && sailplay.start())
         sailplay.setEngine(&engine);
+    QObject::connect(&sailplay, &SailplayBridge::lyricsChanged, player,
+        [player](const QString &trackId, const QString &text) { player->setLyrics(trackId, text); });
     view->rootContext()->setContextProperty(QStringLiteral("engine"), &engine);
     view->rootContext()->setContextProperty(QStringLiteral("linkBridge"), &links);
     view->rootContext()->setContextProperty(QStringLiteral("sailplay"), &sailplay);

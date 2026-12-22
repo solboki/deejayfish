@@ -85,8 +85,11 @@ public:
         m.insert("mpris:length",qlonglong((!e->preview() && durationMs>0 ? durationMs : e->duration())*1000));
         const auto art=!e->offlineMode()&&e->connected()?t.value("artworkUrl").toString():e->artworkSource(t.value("artworkUrl").toString(),false);if(!art.isEmpty())m.insert("mpris:artUrl",art);
         int rating=e->favoriteState("track",t.value("id").toString());if(rating>=0)m.insert("xesam:userRating",double(rating));
+        if(!lyrics.isEmpty()&&lyricsTrack==t.value("id").toString())m.insert("xesam:asText",lyrics);
         return m;
     }
+    // Lyrics of one song (LRC or plain text) for players' remote displays.
+    void setLyrics(const QString &trackId,const QString &text){lyricsTrack=trackId;lyrics=text;publish();}
 public slots:
     void Next(){e->next();} void Previous(){e->previous();} void Pause(){e->pause();}
     void PlayPause(){e->togglePause();} void Stop(){e->stop();} void Play(){e->resume();}
@@ -112,5 +115,5 @@ private slots:
         auto msg=QDBusMessage::createSignal("/org/mpris/MediaPlayer2","org.freedesktop.DBus.Properties","PropertiesChanged");
         msg<<QString("org.mpris.MediaPlayer2.Player")<<delta<<QStringList();QDBusConnection::sessionBus().send(msg);
     }
-private: Engine *e; QVariantMap last, lastMetadata;
+private: Engine *e; QVariantMap last, lastMetadata; QString lyricsTrack, lyrics;
 };

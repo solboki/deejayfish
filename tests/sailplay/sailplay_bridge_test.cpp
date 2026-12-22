@@ -155,6 +155,37 @@ int main(int argc, char *argv[])
     engine.index = 9;
     CHECK(bridge.queue().value("index").toInt() == -1);
 
+    // Lyrics for the car screen: LRC when timed, plain text otherwise, only
+    // while a car is attached, and never those of the previous song.
+    CHECK(SailplayBridge::lyricsText(QVariantMap{{"synced", QVariantList{
+        QVariantMap{{"timeMs", 1230}, {"text", "First [la]\nline"}},
+        QVariantMap{{"timeMs", 75040}, {"text", "Second"}},
+        QVariantMap{{"timeMs", -5}, {"text", "Bad"}}}}, {"plain", "ignored"}})
+        == "[00:01.23]First (la) line\n[01:15.04]Second");
+    CHECK(SailplayBridge::lyricsText(QVariantMap{{"plain", " One\nTwo "}}) == "One\nTwo");
+    CHECK(SailplayBridge::lyricsText(QVariantMap{}).isEmpty());
+    QStringList published;
+    QObject::connect(&bridge, &SailplayBridge::lyricsChanged, [&published](const QString &id, const QString &text) {
+        published.append(id + "=" + text); });
+    engine.calls.clear();
+    engine.currentTrack = QVariantMap{{"id", "5"}, {"name", "Song"}};
+    bridge.updateLyrics(false);
+    CHECK(published == QStringList{"5="} && engine.calls.isEmpty());
+    engine.results.insert("syncedLyrics:5", QVariantMap{{"synced", QVariantList{}}, {"plain", ""}});
+    engine.results.insert("lyrics:5", QVariantMap{{"plain", "Words"}});
+    bridge.updateLyrics(true);
+    bridge.updateLyrics(true);
+    QCoreApplication::processEvents(); QCoreApplication::processEvents();
+    CHECK(engine.calls == (QStringList{"request syncedLyrics:5", "request lyrics:5"}));
+    CHECK(published.size() == 2 && published.last() == "5=Words");
+    engine.results.insert("syncedLyrics:6", QVariantMap{{"synced", QVariantList{QVariantMap{{"timeMs", 0}, {"text", "Late"}}}}});
+    engine.currentTrack = QVariantMap{{"id", "6"}};
+    bridge.updateLyrics(true);
+    engine.currentTrack = QVariantMap{{"id", "radio:9"}};
+    bridge.updateLyrics(true);
+    QCoreApplication::processEvents(); QCoreApplication::processEvents();
+    CHECK(published.mid(2) == (QStringList{"6=", "radio:9="}));
+
     if (failures)
         std::fprintf(stderr, "%d check(s) failed\n", failures);
     else

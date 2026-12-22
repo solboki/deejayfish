@@ -42,7 +42,7 @@ Supported Deezer short links resolve automatically. If a link cannot be resolved
 
 ## Use the car screen with Sailplay
 
-With [Sailplay](https://github.com/0312birdzhang/harbour-sailplay) projecting the phone to a CarPlay or Android Auto head unit, open DeejayFish on the phone first. The car's music view shows the current song and its controls. Browse lists Flow, your playlists, albums, favourite songs, downloads and saved radios, and searches Deezer; choosing a row starts it on the phone. Queue shows the play queue and jumps to the chosen song. Downloads play without a connection, as on the phone.
+With [Sailplay](https://github.com/0312birdzhang/harbour-sailplay) projecting the phone to a CarPlay or Android Auto head unit, open DeejayFish on the phone first. The car's music view shows the current song and its controls. Browse lists Flow, your playlists, albums, favourite songs, downloads and saved radios, and searches Deezer; choosing a row starts it on the phone. Queue shows the play queue and jumps to the chosen song. Downloads play without a connection, as on the phone. With **Show lyrics** enabled in Sailplay, the car shows the lyrics Deezer provides for the playing song.
 
 ## Personalise the app
 

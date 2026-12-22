@@ -66,6 +66,13 @@ public:
     QVariantMap page(const Folder &folder,uint offset,uint limit,QVariantMap *presentation) const;
     QVariantMap queue() const;
     qulonglong catalogVersion() const { return version_; }
+    // Lyrics of the playing song for the car screen, which reads them from
+    // the MPRIS metadata (xesam:asText): timed lines as LRC, else plain text.
+    static QString lyricsText(const QVariantMap &result);
+    void updateLyrics(bool wanted);
+
+signals:
+    void lyricsChanged(const QString &trackId,const QString &text);
 
 private:
     using Loaded=std::function<void(const Folder&)>;
@@ -96,4 +103,8 @@ private:
     QTimer changeTimer_;
     qulonglong version_=1;
     int offlineCount_=-1;
+    QString lyricsTrack_;   // the song the published lyrics belong to
+    QString lyricsAsked_;   // the song already requested, found or not
+    int lyricsToken_=-1;
+    bool lyricsFallback_=false;
 };
