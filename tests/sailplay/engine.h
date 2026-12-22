@@ -17,7 +17,7 @@ public:
     QVariantList offlineTracks, radios, queueRows;
     QVariantMap currentTrack;
     QString status="Stopped";
-    bool isConnected=true, isPremium=true, isCasting=false, isOffline=false, isLinked=false;
+    bool isConnected=true, isPremium=true, isCasting=false, isOffline=false, isLinked=false, isConnecting=false, hasSession=false;
     int index=-1;
     // recorded calls
     QStringList calls;
@@ -34,6 +34,8 @@ public:
     int queueIndex() const { return index; }
     bool connected() const { return isConnected; }
     bool offlineMode() const { return isOffline; }
+    bool connecting() const { return isConnecting; }
+    bool savedSession() const { return hasSession; }
     bool ready() const { return true; }
     bool premium() const { return isPremium; }
     bool casting() const { return isCasting; }

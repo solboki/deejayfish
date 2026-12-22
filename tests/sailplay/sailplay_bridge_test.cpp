@@ -186,6 +186,27 @@ int main(int argc, char *argv[])
     QCoreApplication::processEvents(); QCoreApplication::processEvents();
     CHECK(published.mid(2) == (QStringList{"6=", "radio:9="}));
 
+    // Right after a start the saved account is still signing in: online
+    // lists wait for it instead of answering with a sign-in message.
+    CHECK(!bridge.signingIn());
+    engine.isConnected = false;
+    CHECK(!bridge.signingIn());
+    engine.hasSession = true;
+    CHECK(bridge.signingIn());
+    engine.hasSession = false; engine.isConnecting = true;
+    CHECK(bridge.signingIn());
+    engine.isConnected = true;
+    CHECK(!bridge.signingIn());
+    engine.isConnecting = false;
+
+    // A list that is slow to come is answered as loading, a valid page.
+    SailplayBridge::Folder slow = bridge.build("playlists", QVariantMap{{"error", QString()}});
+    slow.pending = true;
+    const QVariantMap loadingPage = bridge.page(slow, 0, 50, nullptr);
+    CHECK(SailplayContent::validPage(loadingPage));
+    CHECK(loadingPage.value("items").toList().isEmpty() && loadingPage.value("messageKind").toString() == "info");
+    CHECK(loadingPage.value("message").toString() == QString(QChar(0x2026)));
+
     if (failures)
         std::fprintf(stderr, "%d check(s) failed\n", failures);
     else

@@ -14,6 +14,8 @@
 #include <QGuiApplication>
 #include <QVector>
 
+#include <memory>
+
 namespace {
 
 const QString RootId = QStringLiteral("root");
@@ -37,6 +39,9 @@ const qint64 FlowSeconds = 1800;
 const int KeptFolders = 16;
 const int KeptCollections = 4096;
 const int RequestTimeoutMs = 45000;
+const int SignInGraceSeconds = 20;
+// The car waits five seconds for a page.
+const int BrowseDeadlineMs = 3500;
 // The play queue contract admits 10000 rows; the Engine has the same bound.
 const int MaxRows = 10000;
 
@@ -175,6 +180,10 @@ void SailplayBridge::setEngine(Engine *engine)
         }
     });
     connect(engine_, &Engine::currentChanged, this, &SailplayBridge::publish);
+    started_ = now();
+    parkTimer_.setInterval(1000);
+    connect(&parkTimer_, &QTimer::timeout, this, &SailplayBridge::resumeParked);
+    connect(engine_, &Engine::accountChanged, this, &SailplayBridge::resumeParked);
     // Lyrics are fetched only while a car screen is attached.
     const auto lyrics = [this] { updateLyrics(provider_ && provider_->sessionCount() > 0); };
     connect(engine_, &Engine::currentChanged, this, lyrics);
@@ -445,7 +454,10 @@ QVariantMap SailplayBridge::page(const Folder &folder, uint offset, uint limit, 
     }
     page.insert(QStringLiteral("items"), items);
     page.insert(QStringLiteral("hasMore"), offset + uint(items.size()) < total);
-    if (folder.failed) {
+    if (folder.pending) {
+        page.insert(QStringLiteral("message"), QStringLiteral("\u2026"));
+        page.insert(QStringLiteral("messageKind"), QStringLiteral("info"));
+    } else if (folder.failed) {
         page.insert(QStringLiteral("message"), bounded(folder.message));
         page.insert(QStringLiteral("messageKind"), QStringLiteral("error"));
     } else if (folder.rows.isEmpty()) {
@@ -513,7 +525,7 @@ void SailplayBridge::remember(const Folder &folder)
         folders_.remove(folderOrder_.takeFirst());
 }
 
-void SailplayBridge::load(const QString &id, const Loaded &done)
+void SailplayBridge::load(const QString &id, const Loaded &done, bool now_)
 {
     if (!engine_) {
         Folder folder = build(id, QVariantMap{{QStringLiteral("error"), QStringLiteral("DeejayFish is starting")}});
@@ -526,6 +538,11 @@ void SailplayBridge::load(const QString &id, const Loaded &done)
             id == DownloadsId ? engine_->offline() : engine_->favoriteRadios()}});
         remember(folder);
         done(folder);
+        return;
+    }
+    if (!now_ && signingIn()) {
+        parked_.append(Parked{id, done, now()});
+        parkTimer_.start();
         return;
     }
     const auto kept = folders_.constFind(id);
@@ -557,6 +574,32 @@ void SailplayBridge::load(const QString &id, const Loaded &done)
         if (requests_.contains(token))
             received(token, QVariantMap{{QStringLiteral("error"), QStringLiteral("Service request failed")}});
     });
+}
+
+bool SailplayBridge::signingIn() const
+{
+    if (!engine_ || engine_->connected())
+        return false;
+    // The saved session is restored a moment after the start; a request sent
+    // before that would only return the Engine's sign-in message.
+    return engine_->connecting()
+        || (engine_->savedSession() && now() - started_ >= 0 && now() - started_ < SignInGraceSeconds);
+}
+
+void SailplayBridge::resumeParked()
+{
+    const bool wait = signingIn();
+    QList<Parked> held;
+    held.swap(parked_);
+    for (const Parked &entry : held) {
+        // Every accepted SDK request must end, signed in or not.
+        if (wait && now() - entry.since >= 0 && now() - entry.since < SignInGraceSeconds)
+            parked_.append(entry);
+        else
+            load(entry.id, entry.done, true);
+    }
+    if (parked_.isEmpty())
+        parkTimer_.stop();
 }
 
 void SailplayBridge::received(int token, const QVariantMap &result)
@@ -620,7 +663,19 @@ void SailplayBridge::browse(qulonglong invocation, const QVariantMap &parameters
         provider_->complete(invocation, QVariantMap{{QStringLiteral("content"), page(empty, offset, limit, nullptr)}});
         return;
     }
-    load(folder, [this, invocation, id, offset, limit](const Folder &loaded) {
+    // A list that is slow to come (the account still signing in, a busy
+    // Engine) is answered as loading before the car gives up; the catalogue
+    // version then changes when the list is there, and the car asks again.
+    const std::shared_ptr<bool> answered = std::make_shared<bool>(false);
+    const auto reply = [this, invocation, id, offset, limit, answered](const Folder &loaded) {
+        if (*answered) {
+            if (!loaded.pending && !loaded.failed) {
+                ++version_;
+                publish();
+            }
+            return;
+        }
+        *answered = true;
         // The reply carries the identity the car asked for (a search is asked
         // from the folder being shown).
         Folder shown = loaded;
@@ -631,7 +686,15 @@ void SailplayBridge::browse(qulonglong invocation, const QVariantMap &parameters
         if (!hints.isEmpty())
             result.insert(QStringLiteral("presentation"), hints);
         provider_->complete(invocation, result);
+    };
+    QTimer::singleShot(BrowseDeadlineMs, this, [this, reply, folder, answered] {
+        if (*answered)
+            return;
+        Folder loading = build(folder, QVariantMap{{QStringLiteral("error"), QString()}});
+        loading.pending = true;
+        reply(loading);
     });
+    load(folder, reply);
 }
 
 QString SailplayBridge::playError(int mode) const
