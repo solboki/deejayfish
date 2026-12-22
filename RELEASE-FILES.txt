@@ -68,6 +68,7 @@ engine-extension/editorial_test.go
 engine-extension/family_profiles.go
 engine-extension/family_profiles_test.go
 engine-extension/idle_output.go
+engine-extension/idle_output_malgo.go
 engine-extension/idle_output_test.go
 engine-extension/library_actions.go
 engine-extension/library_actions_test.go

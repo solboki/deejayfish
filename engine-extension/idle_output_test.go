@@ -16,9 +16,28 @@ type sfIdleFakeOutput struct {
 	rebuilds   int
 	resumeErr  error
 	rebuildErr error
+	suspendErr error
+	released   bool
+	releases   int
 }
 
+func (o *sfIdleFakeOutput) sfRelease() {
+	if !o.released {
+		o.released = true
+		o.suspended = false
+		o.releases++
+	}
+}
+
+func (o *sfIdleFakeOutput) deviceDown() bool { return o.released }
+
 func (o *sfIdleFakeOutput) suspend(on bool) error {
+	if o.released {
+		return nil // no device
+	}
+	if on && o.suspendErr != nil {
+		return o.suspendErr
+	}
 	if on {
 		if !o.suspended {
 			o.suspended = true
@@ -36,6 +55,9 @@ func (o *sfIdleFakeOutput) suspend(on bool) error {
 
 func (o *sfIdleFakeOutput) setDevice(string) error {
 	o.rebuilds++
+	if o.rebuildErr == nil {
+		o.released = false
+	}
 	return o.rebuildErr
 }
 
@@ -128,6 +150,42 @@ func TestSFIdleOutputReleasesRestartedDevice(t *testing.T) {
 	p.sfIdleOutputTick(t0.Add(sfIdleOutputDelay + time.Second))
 	if !out.suspended || out.suspends != 2 {
 		t.Fatal("restarted device was left running while idle")
+	}
+}
+
+func TestSFIdleOutputClosesStreamAfterLongIdle(t *testing.T) {
+	out := &sfIdleFakeOutput{}
+	p := sfIdlePlayer(out, Paused)
+	t0 := time.Unix(1000, 0)
+	p.sfIdleOutputTick(t0)
+	p.sfIdleOutputTick(t0.Add(sfIdleReleaseDelay - time.Second))
+	if !out.suspended || out.released {
+		t.Fatal("a short pause must only stop the device")
+	}
+	p.sfIdleOutputTick(t0.Add(sfIdleReleaseDelay))
+	p.sfIdleOutputTick(t0.Add(sfIdleReleaseDelay + time.Second))
+	if !out.released || out.releases != 1 {
+		t.Fatalf("stream left open while idle: released=%v releases=%d", out.released, out.releases)
+	}
+	// A device switch while idle opens a running device: close it again.
+	out.released = false
+	p.sfIdleOutputTick(t0.Add(sfIdleReleaseDelay + 2*time.Second))
+	if !out.released || out.releases != 2 {
+		t.Fatal("reopened device was left running while idle")
+	}
+	if err := p.sfWakeOutput(); err != nil || out.released || out.rebuilds != 1 {
+		t.Fatalf("wake did not rebuild the closed device: err=%v released=%v rebuilds=%d", err, out.released, out.rebuilds)
+	}
+}
+
+func TestSFIdleOutputClosesStreamWhenStopFails(t *testing.T) {
+	out := &sfIdleFakeOutput{suspendErr: errors.New("stop failed")}
+	p := sfIdlePlayer(out, Paused)
+	t0 := time.Unix(1000, 0)
+	p.sfIdleOutputTick(t0)
+	p.sfIdleOutputTick(t0.Add(sfIdleOutputDelay))
+	if !out.released {
+		t.Fatal("a device that cannot be stopped must be closed")
 	}
 }
 
