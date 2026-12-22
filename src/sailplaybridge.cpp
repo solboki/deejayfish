@@ -175,6 +175,12 @@ void SailplayBridge::setEngine(Engine *engine)
         }
     });
     connect(engine_, &Engine::currentChanged, this, &SailplayBridge::publish);
+    // Lyrics are fetched only while a car screen is attached.
+    const auto lyrics = [this] { updateLyrics(provider_ && provider_->sessionCount() > 0); };
+    connect(engine_, &Engine::currentChanged, this, lyrics);
+    connect(engine_, &Engine::accountChanged, this, lyrics);
+    if (provider_)
+        connect(provider_, &SailplayProvider::sessionsChanged, this, lyrics);
     connect(engine_, &Engine::playbackChanged, this, &SailplayBridge::publish);
     offlineCount_ = engine_->offlineCount();
     catalogChanged();
@@ -451,6 +457,53 @@ QVariantMap SailplayBridge::page(const Folder &folder, uint offset, uint limit, 
     return page;
 }
 
+QString SailplayBridge::lyricsText(const QVariantMap &result)
+{
+    // The limits are those of the car screen: 2048 timed lines of 512
+    // characters, or 16384 characters of plain text.
+    QStringList lines;
+    for (const QVariant &value : result.value(QStringLiteral("synced")).toList()) {
+        const QVariantMap line = value.toMap();
+        bool ok = false;
+        const qlonglong ms = line.value(QStringLiteral("timeMs")).toLongLong(&ok);
+        const QString text = line.value(QStringLiteral("text")).toString().simplified().left(512);
+        if (!ok || ms < 0 || ms > 86400000 || text.isEmpty() || lines.size() >= 2048)
+            continue;
+        // A bracket would read as another LRC tag.
+        QString words = text;
+        words.replace(QLatin1Char('['), QLatin1Char('(')).replace(QLatin1Char(']'), QLatin1Char(')'));
+        lines.append(QStringLiteral("[%1:%2.%3]%4").arg(ms / 60000, 2, 10, QLatin1Char('0'))
+            .arg(ms / 1000 % 60, 2, 10, QLatin1Char('0')).arg(ms % 1000 / 10, 2, 10, QLatin1Char('0')).arg(words));
+    }
+    if (!lines.isEmpty())
+        return lines.join(QLatin1Char('\n'));
+    QString plain = result.value(QStringLiteral("plain")).toString().trimmed().left(16384);
+    for (QChar &character : plain)
+        if (character.unicode() < 32 && character != QLatin1Char('\n'))
+            character = QLatin1Char(' ');
+    return plain;
+}
+
+void SailplayBridge::updateLyrics(bool wanted)
+{
+    if (!engine_)
+        return;
+    const QString id = idOf(engine_->current());
+    if (id != lyricsTrack_) {
+        // Never leave the previous song's lyrics under the new one.
+        lyricsTrack_ = id;
+        lyricsAsked_.clear();
+        lyricsToken_ = -1;
+        emit lyricsChanged(id, QString());
+    }
+    // Deezer songs only: radios, episodes and local identities have none.
+    if (!wanted || !validId(id) || lyricsAsked_ == id || !engine_->connected())
+        return;
+    lyricsAsked_ = id;
+    lyricsFallback_ = false;
+    lyricsToken_ = engine_->request(QStringLiteral("syncedLyrics"), id);
+}
+
 void SailplayBridge::remember(const Folder &folder)
 {
     folderOrder_.removeAll(folder.id);
@@ -508,6 +561,20 @@ void SailplayBridge::load(const QString &id, const Loaded &done)
 
 void SailplayBridge::received(int token, const QVariantMap &result)
 {
+    if (token == lyricsToken_) {
+        lyricsToken_ = -1;
+        const QString text = result.contains(QStringLiteral("error")) ? QString() : lyricsText(result);
+        if (lyricsAsked_ != lyricsTrack_)
+            return; // the song changed meanwhile
+        if (text.isEmpty() && !lyricsFallback_) {
+            // The same second source as the phone's lyrics page.
+            lyricsFallback_ = true;
+            lyricsToken_ = engine_->request(QStringLiteral("lyrics"), lyricsTrack_);
+        } else if (!text.isEmpty()) {
+            emit lyricsChanged(lyricsTrack_, text);
+        }
+        return;
+    }
     const auto request = requests_.find(token);
     if (request == requests_.end())
         return; // a reply for a phone page
