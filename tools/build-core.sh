@@ -74,6 +74,7 @@ cp "$ROOT/engine-extension/playlist_queue.go" corelib/sailfish_playlist_queue.go
 cp "$ROOT/engine-extension/playlist_queue_test.go" corelib/sailfish_playlist_queue_test.go
 cp "$ROOT/engine-extension/idle_output.go" internal/audio/sailfish_idle_output.go
 cp "$ROOT/engine-extension/idle_output_test.go" internal/audio/sailfish_idle_output_test.go
+cp "$ROOT/engine-extension/idle_output_malgo.go" internal/audio/sailfish_idle_output_malgo.go
 cp "$ROOT/engine-extension/album_catalog.go" internal/deezer/sailfish_album_catalog.go
 cp "$ROOT/engine-extension/album_catalog_test.go" internal/deezer/sailfish_album_catalog_test.go
 cp "$ROOT/engine-extension/family_profiles_test.go" internal/deezer/sailfish_family_test.go
