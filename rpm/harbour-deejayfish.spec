@@ -18,6 +18,7 @@ BuildRequires: pkgconfig(Qt5DBus)
 BuildRequires: pkgconfig(Qt5Concurrent)
 BuildRequires: pkgconfig(Qt5Network)
 BuildRequires: pkgconfig(alsa)
+BuildRequires: pkgconfig(libresource-glib)
 BuildRequires: desktop-file-utils
 BuildRequires: gcc-c++
 BuildRequires: git

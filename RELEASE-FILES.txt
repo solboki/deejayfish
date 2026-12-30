@@ -151,6 +151,8 @@ qml/pages/StoragePage.qml
 qml/pages/TrackActions.qml
 qml/pages/native-login-frame.js
 rpm/harbour-deejayfish.spec
+src/audiofocus.cpp
+src/audiofocus.h
 src/downloadfailure.h
 src/engine.cpp
 src/engine.h

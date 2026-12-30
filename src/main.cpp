@@ -15,6 +15,7 @@
 #include "engine.h"
 #include "mpris.h"
 #include "player.h"
+#include "audiofocus.h"
 
 static int runApplication(int argc, char *argv[], bool &restart)
 {
@@ -72,6 +73,7 @@ static int runApplication(int argc, char *argv[], bool &restart)
         mediaRegistered = false;
     }
     engine.setMprisAvailable(mediaRegistered);
+    AudioFocus audioFocus(&engine);
     view->rootContext()->setContextProperty(QStringLiteral("engine"), &engine);
     view->rootContext()->setContextProperty(QStringLiteral("linkBridge"), &links);
     view->rootContext()->setContextProperty(QStringLiteral("appDisplayName"), app->applicationDisplayName());
