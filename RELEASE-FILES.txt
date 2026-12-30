@@ -164,6 +164,8 @@ sailplay-sdk/sailplaycontent.cpp
 sailplay-sdk/sailplaycontent.h
 sailplay-sdk/sailplayprovider.cpp
 sailplay-sdk/sailplayprovider.h
+src/audiofocus.cpp
+src/audiofocus.h
 src/downloadfailure.h
 src/engine.cpp
 src/engine.h

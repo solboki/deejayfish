@@ -15,6 +15,7 @@
 #include "engine.h"
 #include "mpris.h"
 #include "player.h"
+#include "audiofocus.h"
 #include "sailplaybridge.h"
 
 static int runApplication(int argc, char *argv[], bool &restart)
@@ -73,6 +74,7 @@ static int runApplication(int argc, char *argv[], bool &restart)
         mediaRegistered = false;
     }
     engine.setMprisAvailable(mediaRegistered);
+    AudioFocus audioFocus(&engine);
 
     // Car screen with Sailplay (see sailplaybridge.h). Only the instance that
     // owns the application's D-Bus name exports the SDK objects. Requests that
